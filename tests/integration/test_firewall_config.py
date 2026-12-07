@@ -127,6 +127,28 @@ def test_verify_fails_when_firewall_is_disabled():
         assert not config.verify(argparse.Namespace())
 
 
+def test_verify_fails_without_raising_when_firewalld_not_running(caplog):
+    config = _firewall_config._FirewallConfig()
+    not_running = subprocess.CalledProcessError(252, ["firewall-cmd", "-q", "--check-config"])
+    with (
+        patch.object(
+            _firewall_config.subprocess,
+            "getoutput",
+            side_effect=["", "false"],
+        ),
+        patch.object(_firewall_config, "_cmd", side_effect=not_running),
+        patch.object(_firewall_config, "_check_target", return_value=True),
+        patch.object(_firewall_config, "_check_service", return_value=True),
+        patch.object(_firewall_config, "_check_service_info", return_value=True),
+        patch.object(_firewall_config, "_check_dropins", return_value=True),
+        patch.object(_firewall_config, "_check_core_services_not_public", return_value=True),
+    ):
+        assert not config.verify(argparse.Namespace())
+
+    assert "MISSING: running firewalld" in caplog.messages
+    assert "ERROR: firewall-cmd --check-config failed (exit 252)" in caplog.messages
+
+
 def _configure_recording_order(apply_returncode=0):
     """Runs configure() with firewalld mocked out; returns the ordered calls."""
     config = _firewall_config._FirewallConfig()

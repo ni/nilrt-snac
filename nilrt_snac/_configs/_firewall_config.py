@@ -354,6 +354,10 @@ class _FirewallConfig(_BaseConfig):
         except FileNotFoundError:
             logger.error(f"MISSING: firewall-cmd")
             valid = False
+        except subprocess.CalledProcessError as e:
+            # firewall-cmd --check-config needs a running firewalld (exit 252 otherwise).
+            logger.error(f"ERROR: firewall-cmd --check-config failed (exit {e.returncode})")
+            valid = False
 
         firewall_enabled = subprocess.getoutput(
             "nirtcfg --get section=SystemSettings,token=firewall.enabled,value=false"
