@@ -8,12 +8,14 @@ import os
 import re
 import grp
 import stat
+import logging
 from pathlib import Path
 from subprocess import CompletedProcess
 
 import pytest
 
 from nilrt_snac import Errors, _logging
+from nilrt_snac import __main__ as snac_main
 
 from .fixtures import nilrt_snac_cli
 
@@ -323,10 +325,12 @@ def test_log_captures_python_logger_output(nilrt_snac_cli):
         r"\(\s*\d+\)\s+(INFO|DEBUG|WARNING|ERROR)", log_content
     ), "Log file does not contain formatted logger output with timestamps"
 
-    # Specifically check for known logger output from the verify command
-    # These are messages that come from logger.info() calls in the config modules
+    # main() logs the invocation at DEBUG inside the logging context, so a
+    # verbose run always has nilrt_snac logger output, whatever the system
+    # state. "Verifying" comes from the config modules' print() calls.
     logger_patterns = [
         r"(INFO|DEBUG).*nilrt_snac",  # Logger name should appear
+        r"DEBUG\s+nilrt_snac\.main: Arguments: ",  # Invocation details
         r"Verifying",  # Common verification message
     ]
 
@@ -391,3 +395,30 @@ def test_logging_context_records_unknown_exit_code_when_unset(tmp_log_dir):
     log_content = log_session.log_path.read_text()
     assert _get_footer_exit_code(log_content) == "unknown"
 
+
+def test_main_logs_invocation_and_exit_code(tmp_log_dir, monkeypatch):
+    class _FailingConfig:
+        name = "failing"
+
+        def verify(self, args):
+            return False
+
+    monkeypatch.setattr(snac_main, "CONFIGS", [_FailingConfig()])
+    monkeypatch.setattr(snac_main, "_get_enabled_modules", lambda: {})
+    monkeypatch.setattr(snac_main, "verify_prereqs", lambda: None)
+
+    # Remove pytest's handlers, so that main()'s logging.basicConfig() installs
+    # the nilrt-snac handler and format.
+    root_logger = logging.getLogger()
+    monkeypatch.setattr(root_logger, "handlers", [])
+    root_level = root_logger.level
+    try:
+        ret_val = snac_main.main(["nilrt-snac", "-v", "verify", "--log"])
+    finally:
+        root_logger.setLevel(root_level)
+
+    assert ret_val == Errors.EX_CHECK_FAILURE
+    (log_path,) = tmp_log_dir.glob("verify-*.log")
+    log_content = log_path.read_text()
+    assert re.search(r"\(\s*\d+\)\s+DEBUG\s+nilrt_snac\.main: Arguments: ", log_content)
+    assert _get_footer_exit_code(log_content) == str(int(Errors.EX_CHECK_FAILURE))

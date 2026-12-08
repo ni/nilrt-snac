@@ -194,7 +194,6 @@ def main(  # noqa: D103 - Missing docstring in public function (auto-generated n
     log_format = "(%(relativeCreated)5d) %(levelname)-5s %(name)s.%(funcName)s: %(message)s"
     logging.basicConfig(level=args.logging_level, format=log_format)
 
-    logger.debug("Arguments: %s", args)
     opkg_helper.set_dry_run(args.dry_run)
 
     if args.version:
@@ -219,6 +218,9 @@ def main(  # noqa: D103 - Missing docstring in public function (auto-generated n
     cm = logging_context(args.cmd, argv[1:]) if enable_logging else nullcontext(None)
     ret_val = Errors.EX_OK
     with cm as log_session:
+        # Log the invocation inside the logging context, so that it reaches the log file.
+        logger.debug("nilrt-snac %s", __version__)
+        logger.debug("Arguments: %s", args)
         try:
             if not args.dry_run:
                 verify_prereqs()
