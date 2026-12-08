@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * ``nilrt-snac configure`` no longer appends a duplicate ``ARGS_wglv0`` block to ``/etc/ifplugd/ifplugd.conf`` on every run, and collapses duplicates left by earlier versions. (#94)
 * If ``/etc/wireguard/wglv0.conf`` sets ``PrivateKey`` inline and ``wglv0.privatekey`` doesn't exist, ``nilrt-snac configure`` writes the inline key to the key files instead of generating a new one, so the ``PostUp`` hook no longer replaces the inline key. (#94)
 * ``nilrt-snac verify`` no longer crashes with a traceback when firewalld is installed but not running. It now reports the failed ``firewall-cmd --check-config`` as a verification error. (#97)
+* The ``Exit code:`` footer of ``/var/log/nilrt-snac`` logs now records the command's real exit code, instead of always ``0``. (#98)
+* With ``-v``, the ``nilrt-snac`` version and arguments are now written to the ``/var/log/nilrt-snac`` log, not only to the console. (#98)
 
 
 ## [3.2.0] - 2026-09-24
