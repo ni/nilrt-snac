@@ -388,6 +388,15 @@ def test_logging_context_records_error_on_uncaught_exception(tmp_log_dir):
     assert _get_footer_exit_code(log_content) == str(int(Errors.EX_ERROR))
 
 
+def test_logging_context_records_sigint_status_on_keyboard_interrupt(tmp_log_dir):
+    with pytest.raises(KeyboardInterrupt):
+        with _logging.logging_context("configure", ["configure"]) as log_session:
+            raise KeyboardInterrupt
+
+    log_content = log_session.log_path.read_text()
+    assert _get_footer_exit_code(log_content) == "130"
+
+
 def test_logging_context_records_unknown_exit_code_when_unset(tmp_log_dir):
     with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
         pass
