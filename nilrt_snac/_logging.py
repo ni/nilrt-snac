@@ -9,6 +9,7 @@ import os
 import sys
 import grp
 import time
+import signal
 import logging
 import datetime
 import platform
@@ -265,9 +266,10 @@ def logging_context(command: str, args: List[str]):
     print() and logger.*() output.
 
     Set ``return_code`` on the yielded LogSession to record the operation's
-    exit code in the log footer. If the wrapped code raises an exception
-    without setting it, the footer records EX_ERROR, which is the exit status
-    Python uses for an uncaught exception. Otherwise it records "unknown".
+    exit code in the log footer. If the wrapped code raises without setting
+    it, the footer records the exit status Python uses for the uncaught
+    exception: 130 (128 + SIGINT) for KeyboardInterrupt, and EX_ERROR for any
+    other Exception. Otherwise it records "unknown".
 
     Args:
         command: The command being executed (configure or verify)
@@ -352,6 +354,12 @@ def logging_context(command: str, args: List[str]):
         # Yield to the caller
         try:
             yield session
+        except KeyboardInterrupt:
+            # Python re-raises SIGINT when a KeyboardInterrupt is uncaught, so
+            # the shell sees the conventional 128 + SIGINT exit status.
+            if session.return_code is None:
+                session.return_code = 128 + signal.SIGINT
+            raise
         except Exception:
             if session.return_code is None:
                 session.return_code = Errors.EX_ERROR
