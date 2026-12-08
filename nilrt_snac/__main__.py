@@ -218,7 +218,7 @@ def main(  # noqa: D103 - Missing docstring in public function (auto-generated n
     # Wrap execution in logging context if enabled
     cm = logging_context(args.cmd, argv[1:]) if enable_logging else nullcontext(None)
     ret_val = Errors.EX_OK
-    with cm:
+    with cm as log_session:
         try:
             if not args.dry_run:
                 verify_prereqs()
@@ -226,6 +226,8 @@ def main(  # noqa: D103 - Missing docstring in public function (auto-generated n
         except SNACError as e:
             logger.error(e)
             ret_val = e.return_code
+        if log_session is not None:
+            log_session.return_code = ret_val
 
     return ret_val
 
