@@ -13,6 +13,8 @@ from subprocess import CompletedProcess
 
 import pytest
 
+from nilrt_snac import Errors, _logging
+
 from .fixtures import nilrt_snac_cli
 
 
@@ -332,3 +334,60 @@ def test_log_captures_python_logger_output(nilrt_snac_cli):
         assert re.search(
             pattern, log_content
         ), f"Log file missing expected logger pattern: {pattern}"
+
+
+def _get_footer_exit_code(log_content: str) -> str:
+    """Return the exit code recorded in the log footer."""
+    match = re.search(r"^Exit code: (.+)$", log_content, re.MULTILINE)
+    assert match, "Footer missing exit code"
+    return match.group(1)
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="This test requires root privileges")
+def test_verify_log_records_exit_code(nilrt_snac_cli):
+    """Test that the log footer records the exit code that verify returned."""
+    proc = nilrt_snac_cli.run(["verify", "--log"])
+
+    match = re.search(r"Log saved to: (.+)", proc.stdout)
+    assert match, "Could not parse log path"
+    log_content = Path(match.group(1).strip()).read_text()
+
+    assert _get_footer_exit_code(log_content) == str(proc.returncode)
+
+
+@pytest.fixture
+def tmp_log_dir(tmp_path, monkeypatch):
+    """Point nilrt-snac's log directory at a temporary directory."""
+    log_dir = tmp_path / "nilrt-snac"
+    monkeypatch.setattr(_logging, "LOG_DIR", log_dir)
+    monkeypatch.setattr(
+        _logging, "_create_log_directory", lambda: log_dir.mkdir(parents=True, exist_ok=True)
+    )
+    return log_dir
+
+
+@pytest.mark.parametrize("return_code", [Errors.EX_OK, Errors.EX_CHECK_FAILURE])
+def test_logging_context_records_exit_code(tmp_log_dir, return_code):
+    with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
+        log_session.return_code = return_code
+
+    log_content = log_session.log_path.read_text()
+    assert _get_footer_exit_code(log_content) == str(int(return_code))
+
+
+def test_logging_context_records_error_on_uncaught_exception(tmp_log_dir):
+    with pytest.raises(RuntimeError):
+        with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
+            raise RuntimeError("boom")
+
+    log_content = log_session.log_path.read_text()
+    assert _get_footer_exit_code(log_content) == str(int(Errors.EX_ERROR))
+
+
+def test_logging_context_records_unknown_exit_code_when_unset(tmp_log_dir):
+    with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
+        pass
+
+    log_content = log_session.log_path.read_text()
+    assert _get_footer_exit_code(log_content) == "unknown"
+

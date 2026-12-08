@@ -159,18 +159,19 @@ def _write_log_header(log_file: TextIO, command: str, args: List[str]) -> None:
     log_file.flush()
 
 
-def _write_log_footer(log_file: TextIO, return_code: int) -> None:
+def _write_log_footer(log_file: TextIO, return_code: Optional[int]) -> None:
     """Write a structured footer to the log file.
 
     Args:
         log_file: The log file handle
-        return_code: The exit code of the operation
+        return_code: The exit code of the operation, or None if it is unknown
     """
+    exit_code = "unknown" if return_code is None else int(return_code)
     footer = [
         "",
         "=" * 80,
         f"Execution completed at: {datetime.datetime.now().isoformat()}",
-        f"Exit code: {return_code}",
+        f"Exit code: {exit_code}",
         "=" * 80,
     ]
     log_file.write("\n".join(footer))
@@ -240,6 +241,20 @@ def run_with_logging(*args, **kwargs) -> subprocess.CompletedProcess:
     )
 
 
+class LogSession:
+    """State shared between logging_context() and the code it wraps."""
+
+    def __init__(self, log_path: Path):
+        """Initialize the session.
+
+        Args:
+            log_path: Path to the log file
+        """
+        self.log_path = log_path
+        # Set by the caller; written to the log footer as the exit code.
+        self.return_code: Optional[int] = None
+
+
 @contextmanager
 def logging_context(command: str, args: List[str]):
     """Context manager that captures all output to a log file.
@@ -249,17 +264,22 @@ def logging_context(command: str, args: List[str]):
     handlers to use the new stderr stream, ensuring proper interleaving of
     print() and logger.*() output.
 
+    Set ``return_code`` on the yielded LogSession to record the operation's
+    exit code in the log footer. If the wrapped code raises an exception
+    without setting it, the footer records EX_ERROR, which is the exit status
+    Python uses for an uncaught exception. Otherwise it records "unknown".
+
     Args:
         command: The command being executed (configure or verify)
         args: Command line arguments for the log header
 
     Yields:
-        None
+        LogSession for the log file
 
     Example:
-        with logging_context('configure', sys.argv[1:]):
+        with logging_context('configure', sys.argv[1:]) as log_session:
             # Your code here
-            pass
+            log_session.return_code = 0
         # Log path is printed automatically
     """
     # Create log directory (this will fail fast if there are permission issues)
@@ -268,6 +288,7 @@ def logging_context(command: str, args: List[str]):
     # Generate log file path
     log_filename = _generate_log_filename(command)
     log_path = LOG_DIR / log_filename
+    session = LogSession(log_path)
 
     # Store original streams and handlers
     original_stdout = sys.stdout
@@ -329,7 +350,12 @@ def logging_context(command: str, args: List[str]):
                 handler.stream = sys.stderr
 
         # Yield to the caller
-        yield
+        try:
+            yield session
+        except Exception:
+            if session.return_code is None:
+                session.return_code = Errors.EX_ERROR
+            raise
     finally:
         # Restore original streams for all logging handlers
         for handler, original_stream in original_handler_streams:
@@ -346,7 +372,7 @@ def logging_context(command: str, args: List[str]):
         if log_file is not None:
             try:
                 # Write footer if we got this far
-                _write_log_footer(log_file, 0)  # We don't know the real return code here
+                _write_log_footer(log_file, session.return_code)
                 log_file.close()
                 print(f"\nLog saved to: {log_path}")
             except Exception:
