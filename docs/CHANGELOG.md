@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 * ``nilrt-snac configure`` doesn't write the contents of ``/etc/audit/audit_email_alert.pl``, which can contain the SMTP password, to the console or to the ``/var/log/nilrt-snac`` log, even with ``-v``. (#111)
+* With ``-v``, ``nilrt-snac configure`` no longer writes the WireGuard private key to the console or to the ``/var/log/nilrt-snac`` log, which the ``adm`` group can read. It logged the contents of ``/etc/wireguard/wglv0.privatekey``, and of ``/etc/wireguard/wglv0.conf``, which can set ``PrivateKey`` inline. Targets configured with ``-v`` by an earlier version, from 3.1.0 on, keep the key in their ``configure`` logs: replace their ``wglv0`` key pair, and remove those logs or restrict access to them. (#119)
 
 
 ## [3.2.0] - 2026-09-24
