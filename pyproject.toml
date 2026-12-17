@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77", "setuptools-scm>=9"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nilrt-snac"
+description = "Put NI Linux RT devices into a Secured, Network-Attached Configuration (SNAC)."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+# The package runs on NILRT targets, so it uses only the standard library.
+dependencies = []
+dynamic = ["version"]
+# No [project.scripts]: nilrt-snac must only run on a NILRT target, which installs it with
+# `make install`.
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["nilrt_snac*"]
+
+[tool.setuptools_scm]
+# Number builds after a release tag as post-releases of it, as `git describe` does:
+# v3.2.0-61-g07cdfbb88 gives 3.2.0.post61+g07cdfbb88.
+# The Makefile makes the same version (PEP440_VERSION); keep the two in step.
+version_scheme = "post-release"
+# Without git history, use the version that the Makefile uses when it has no version either.
+fallback_version = "0+dev"
+
+[dependency-groups]
+# Development tools, which the package doesn't need to build or run.
+# Install with `pip install --group lint` (pip 25.1 or later).
+lint = [
+    "ni-python-styleguide @ git+https://github.com/ni/python-styleguide@0754a1d66f950c676858c319f5967dbe5abaa2fa",
+]
+
+[tool.black]
+# ni-python-styleguide runs black with its own settings; this is for editors that run black.
+line-length = 100

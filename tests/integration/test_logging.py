@@ -4,21 +4,16 @@ These tests verify that configure and verify commands properly generate
 logs with correct permissions, content, and behavior.
 """
 
+import grp
+import logging
 import os
 import re
-import grp
 import stat
-import logging
 from pathlib import Path
-from subprocess import CompletedProcess
 
 import pytest
 
-from nilrt_snac import Errors, _logging
-from nilrt_snac import __main__ as snac_main
-
-from .fixtures import nilrt_snac_cli
-
+from nilrt_snac import __main__ as snac_main, Errors, log
 
 LOG_DIR = Path("/var/log/nilrt-snac")
 LOG_PERMISSIONS = 0o640
@@ -40,16 +35,14 @@ def _get_latest_log_file(command: str) -> Path:
             f"Log directory does not exist: {LOG_DIR}. "
             f"The command may not have run or logging was disabled."
         )
-    
+
     log_files = list(LOG_DIR.glob(f"{command}-*.log"))
     if not log_files:
         # Provide helpful diagnostic information
         hint = ""
         if command == "verify":
             hint = " (Note: 'verify' requires --log flag to enable logging)"
-        pytest.fail(
-            f"No log files found for command: {command} in {LOG_DIR}.{hint}"
-        )
+        pytest.fail(f"No log files found for command: {command} in {LOG_DIR}.{hint}")
     return max(log_files, key=lambda p: p.stat().st_mtime)
 
 
@@ -155,7 +148,7 @@ def test_verify_creates_log(nilrt_snac_cli):
 def test_verify_log_permissions(nilrt_snac_cli):
     """Test that log files have correct permissions."""
     # Run verify command
-    proc = nilrt_snac_cli.run(["verify", "--log"])
+    nilrt_snac_cli.run(["verify", "--log"])
 
     # Get the log file
     log_path = _get_latest_log_file("verify")
@@ -168,7 +161,7 @@ def test_verify_log_permissions(nilrt_snac_cli):
 def test_verify_log_content(nilrt_snac_cli):
     """Test that log files contain expected content."""
     # Run verify command with verbose flag to get more output
-    proc = nilrt_snac_cli.run(["-v", "verify", "--log"])
+    nilrt_snac_cli.run(["-v", "verify", "--log"])
 
     # Get the log file
     log_path = _get_latest_log_file("verify")
@@ -220,14 +213,16 @@ def test_configure_dry_run_writes_no_log(nilrt_snac_cli):
     assert "Log saved to:" not in proc.stdout, "configure --dry-run printed a log location"
 
     final_logs = set(LOG_DIR.glob("configure-*.log")) if LOG_DIR.exists() else set()
-    assert final_logs == initial_logs, f"configure --dry-run wrote logs: {final_logs - initial_logs}"
+    assert (
+        final_logs == initial_logs
+    ), f"configure --dry-run wrote logs: {final_logs - initial_logs}"
 
 
 @pytest.mark.skipif(os.geteuid() != 0, reason="This test requires root privileges")
 def test_log_directory_permissions(nilrt_snac_cli):
     """Test that log directory has correct permissions."""
     # Run a command to ensure directory exists
-    proc = nilrt_snac_cli.run(["verify", "--log"])
+    nilrt_snac_cli.run(["verify", "--log"])
 
     # Check directory exists
     assert LOG_DIR.exists(), f"Log directory does not exist: {LOG_DIR}"
@@ -254,7 +249,7 @@ def test_log_directory_permissions(nilrt_snac_cli):
 def test_log_captures_stderr(nilrt_snac_cli):
     """Test that log captures stderr output (warnings, errors)."""
     # Run verify command (it outputs warnings to stderr)
-    proc = nilrt_snac_cli.run(["verify", "--log"])
+    nilrt_snac_cli.run(["verify", "--log"])
 
     # Get the log file
     log_path = _get_latest_log_file("verify")
@@ -298,7 +293,7 @@ def test_multiple_logs_unique_filenames(nilrt_snac_cli):
 def test_log_captures_python_logger_output(nilrt_snac_cli):
     """Test that log captures Python logging module output (logger.info, logger.warning, etc)."""
     # Run verify command with verbose flag to trigger debug logging
-    proc = nilrt_snac_cli.run(["-v", "verify", "--log"])
+    nilrt_snac_cli.run(["-v", "verify", "--log"])
 
     # Get the log file
     log_path = _get_latest_log_file("verify")
@@ -354,16 +349,16 @@ def test_verify_log_records_exit_code(nilrt_snac_cli):
 def tmp_log_dir(tmp_path, monkeypatch):
     """Point nilrt-snac's log directory at a temporary directory."""
     log_dir = tmp_path / "nilrt-snac"
-    monkeypatch.setattr(_logging, "LOG_DIR", log_dir)
+    monkeypatch.setattr(log, "LOG_DIR", log_dir)
     monkeypatch.setattr(
-        _logging, "_create_log_directory", lambda: log_dir.mkdir(parents=True, exist_ok=True)
+        log, "create_log_directory", lambda: log_dir.mkdir(parents=True, exist_ok=True)
     )
     return log_dir
 
 
 @pytest.mark.parametrize("return_code", [Errors.EX_OK, Errors.EX_CHECK_FAILURE])
 def test_logging_context_records_exit_code(tmp_log_dir, return_code):
-    with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
+    with log.logging_context("verify", ["verify", "--log"]) as log_session:
         log_session.return_code = return_code
 
     log_content = log_session.log_path.read_text()
@@ -372,7 +367,7 @@ def test_logging_context_records_exit_code(tmp_log_dir, return_code):
 
 def test_logging_context_records_error_on_uncaught_exception(tmp_log_dir):
     with pytest.raises(RuntimeError):
-        with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
+        with log.logging_context("verify", ["verify", "--log"]) as log_session:
             raise RuntimeError("boom")
 
     log_content = log_session.log_path.read_text()
@@ -381,7 +376,7 @@ def test_logging_context_records_error_on_uncaught_exception(tmp_log_dir):
 
 def test_logging_context_records_sigint_status_on_keyboard_interrupt(tmp_log_dir):
     with pytest.raises(KeyboardInterrupt):
-        with _logging.logging_context("configure", ["configure"]) as log_session:
+        with log.logging_context("configure", ["configure"]) as log_session:
             raise KeyboardInterrupt
 
     log_content = log_session.log_path.read_text()
@@ -389,7 +384,7 @@ def test_logging_context_records_sigint_status_on_keyboard_interrupt(tmp_log_dir
 
 
 def test_logging_context_records_unknown_exit_code_when_unset(tmp_log_dir):
-    with _logging.logging_context("verify", ["verify", "--log"]) as log_session:
+    with log.logging_context("verify", ["verify", "--log"]) as log_session:
         pass
 
     log_content = log_session.log_path.read_text()
@@ -404,7 +399,7 @@ def test_main_logs_invocation_and_exit_code(tmp_log_dir, monkeypatch):
             return False
 
     monkeypatch.setattr(snac_main, "CONFIGS", [_FailingConfig()])
-    monkeypatch.setattr(snac_main, "_get_enabled_modules", lambda: {})
+    monkeypatch.setattr(snac_main, "get_enabled_modules", lambda: {})
     monkeypatch.setattr(snac_main, "verify_prereqs", lambda **kwargs: None)
 
     # Remove pytest's handlers, so that main()'s logging.basicConfig() installs

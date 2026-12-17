@@ -7,13 +7,14 @@ from unittest.mock import patch
 
 import pytest
 
-from nilrt_snac import Errors, SNACError
-from nilrt_snac import opkg
-from nilrt_snac.__main__ import _get_enabled_modules
-from nilrt_snac._configs import CONFIGS
-from nilrt_snac._configs._conflicts_config import IPK_PATH, _ConflictsConfig
+from nilrt_snac import Errors, opkg, SNACError
+from nilrt_snac.__main__ import get_enabled_modules
+from nilrt_snac.configs import CONFIGS
+from nilrt_snac.configs.conflicts_config import ConflictsConfig, IPK_PATH
 
-CONTROL_PATH = pathlib.Path(__file__).resolve().parents[2] / "src" / "nilrt-snac-conflicts" / "control"
+CONTROL_PATH = (
+    pathlib.Path(__file__).resolve().parents[2] / "src" / "nilrt-snac-conflicts" / "control"
+)
 # The packages that SNAC forbids.
 CONFLICTS = ("ni-auth (<< 27.1.0)", "niacctbase-sudo")
 
@@ -29,7 +30,7 @@ def helper():
 
 @pytest.fixture
 def conflicts(helper):
-    config = _ConflictsConfig()
+    config = ConflictsConfig()
     config._opkg_helper = helper
     return config
 
@@ -40,7 +41,7 @@ def run_with_logging():
         yield run
 
 
-def _configure(config: _ConflictsConfig, dry_run: bool = False) -> None:
+def _configure(config: ConflictsConfig, dry_run: bool = False) -> None:
     config._opkg_helper.set_dry_run(dry_run)
     config.configure(argparse.Namespace(dry_run=dry_run))
 
@@ -96,4 +97,4 @@ def test_runs_right_after_opkg():
 def test_module_name_accepted_in_snac_conf(tmp_path):
     snac_conf = tmp_path / "snac.conf"
     snac_conf.write_text("[modules]\nconflicts = disabled\n")
-    assert _get_enabled_modules(snac_conf) == {"conflicts": False}
+    assert get_enabled_modules(snac_conf) == {"conflicts": False}
