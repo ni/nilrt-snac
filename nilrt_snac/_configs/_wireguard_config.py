@@ -72,8 +72,9 @@ class _WireguardConfig(_BaseConfig):
                 public_key.add(pub_key)
                 public_key.chmod(0o600)
 
-        config_file.save(dry_run)
-        private_key.save(dry_run)
+        # Both may contain the private key, which must not reach the console or the audit log.
+        config_file.save(dry_run, log_contents=False)
+        private_key.save(dry_run, log_contents=False)
         public_key.save(dry_run)
         ifplug_conf.save(dry_run)
         if not dry_run:
