@@ -6,22 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased]
+## [Unreleased](https://github.com/ni/nilrt-snac/tree/master)
+
+
+
+## [v4.0.0](https://github.com/ni/nilrt-snac/releases/tag/v4.0.0) - 2026-12-18
+
+Release adding support for the major and breaking changes that have been put into the NILRT 27.0 release for CRA compliance.
+Service for the NI coordinated 27Q1 release, NILRT 27.0.
+This version includes GitHub changes through PR #119.
+
+This release contains a rearchitecture of how SNAC builds the device firewall (see below).
 
 
 ### Added
 
-* New ``aide`` module for the AIDE file integrity monitor, which NI Linux RT base system images include. ``nilrt-snac configure`` installs ``aide`` if it is missing, and then rebuilds the AIDE baseline in the background, so that AIDE checks don't report the changes that SNAC made. ``nilrt-snac verify`` checks that ``aide`` is installed with its configuration and ``aide-check`` script, that ``/etc/cron.d/aide-check`` still runs ``aide-check`` as root, that ``crond`` is running and not disabled in ``ni-rt.ini``, that ``aide-init`` starts at boot, and that the AIDE baseline matches its checksum. (#102)
+* ``nilrt-snac configure`` now installs and uses the Advanced Intrusion Detection Environment (AIDE) scanner that NILRT now offers in the package feed. The module can be disabled from the SNAC config file. (#102)
 
 
 ### Changed
 
+* ``nilrt-snac configure`` now sets ``firewall.enabled`` to ``True`` in ``ni-rt.ini`` and starts firewalld if it isn't running, as NILRT 27.0 requires. ``nilrt-snac verify`` fails if ``firewall.enabled`` isn't ``True``. (#92)
+* The SNAC firewall now opens the NI RPC server port (43973/tcp) through the WireGuard tunnel with a new ``ni-orb-rpc-server`` firewalld service that ``nilrt-snac`` installs, instead of with ``ni-rpc-server``. (#92)
+* ``nilrt-snac --dry-run configure`` now logs the firewall packages it would install. (#93)
+* ``nilrt-snac configure`` now installs ``ni-firewall-dropins``, and opens the services that installed NI packages declare in ``/etc/ni/firewall/open.d`` on both the plain network and the WireGuard tunnel. Services that no package declares stay open only through the tunnel, as before. ``nilrt-snac verify`` fails if the ``ni-dropins`` policy is missing, isn't attached to the ``public`` and ``work`` zones, or doesn't open a declared service. (#95)
 * The SNAC firewall now blocks outbound HTTP (port 80) on both the plain network and the WireGuard tunnel, and ``nilrt-snac verify`` fails if the ``public-out`` or ``work-out`` policy allows it. Package feeds on other hosts must be served over HTTPS; offline feeds that NI Hardware Manager serves through its SSH connection to the device are not affected. (#99)
 * ``nilrt-snac configure`` and ``nilrt-snac verify`` now check ``/etc/os-release`` and refuse to run, with exit code 128, unless the system is NI Linux RT 12.x. Previously they only checked that the system was NILRT, of any version. The check also runs with ``--dry-run``. Pass the new ``--force`` option to run on an unsupported OS anyway. (#101)
 
 
+### Removed
+
+* The ``niauth`` module. ``nilrt-snac configure`` no longer removes ``ni-auth`` and ``niacctbase-sudo`` or deletes the root password, because current NILRT releases no longer integrate NIAuth with PAM. ``nilrt-snac verify`` no longer fails if they are installed, and ``nilrt-snac-conflicts`` now conflicts only with ``ni-auth`` versions before 27.1.0. Remove any ``niauth`` line from ``/etc/snac/snac.conf``: ``configure`` and ``verify`` now fail on it with an unknown module name error. (#90)
+
+
 ### Fixed
 
+* ``nilrt-snac configure`` no longer prints ``rmmod: ERROR: Module ... is not currently loaded`` lines when the WiFi modules it disables aren't loaded. (#90)
 * ``nilrt-snac configure`` no longer appends a duplicate ``ARGS_wglv0`` block to ``/etc/ifplugd/ifplugd.conf`` on every run, and collapses duplicates left by earlier versions. (#94)
 * If ``/etc/wireguard/wglv0.conf`` sets ``PrivateKey`` inline and ``wglv0.privatekey`` doesn't exist, ``nilrt-snac configure`` writes the inline key to the key files instead of generating a new one, so the ``PostUp`` hook no longer replaces the inline key. (#94)
 * ``nilrt-snac verify`` no longer crashes with a traceback when firewalld is installed but not running. It now reports the failed ``firewall-cmd --check-config`` as a verification error. (#97)
@@ -41,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+* ``nilrt-snac verify`` now fails if an always-on NI service (``ni-service-locator``, ``ni-mxs``, ``ni-logos-xt``, ``http``, ``https`` or ``mdns``) is enabled in the ``public`` zone. Installing or upgrading ``ni-firewalld-servicedefs`` reopens them there, which exposes them on the plain network. Run ``nilrt-snac configure`` again to close them. (#95)
 * ``nilrt-snac configure`` doesn't write the contents of ``/etc/audit/audit_email_alert.pl``, which can contain the SMTP password, to the console or to the ``/var/log/nilrt-snac`` log, even with ``-v``. (#111)
 * With ``-v``, ``nilrt-snac configure`` no longer writes the WireGuard private key to the console or to the ``/var/log/nilrt-snac`` log, which the ``adm`` group can read. It logged the contents of ``/etc/wireguard/wglv0.privatekey``, and of ``/etc/wireguard/wglv0.conf``, which can set ``PrivateKey`` inline. Targets configured with ``-v`` by an earlier version, from 3.1.0 on, keep the key in their ``configure`` logs: replace their ``wglv0`` key pair, and remove those logs or restrict access to them. (#119)
 
