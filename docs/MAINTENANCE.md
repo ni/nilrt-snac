@@ -7,8 +7,13 @@ This document contains information about project governance and maintenance proc
 
 The following individuals have generously donated their time to maintaining this project.
 
-* Alex Stewart <alex.stewart@ni.com> - Active. Lead Maintainer.
-* Alex Hearn <alex.hearn@ni.com> - Active. Cooperating Maintainer.
+* Erick Shepherd <erick.shepherd@emerson.com> - Active. Lead maintainer.
+
+
+### Historic Maintainers
+
+* Alex Stewart <alex.stewart@emerson.com> - Inactive. Original architect and maintainer.
+* Alex Hearn <alex.hearn@emerson.com> - Inactive. Cooperating maintainer.
 
 
 ## Versioning Policy

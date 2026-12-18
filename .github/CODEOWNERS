@@ -1,7 +1,7 @@
 # default
-* @ni/rnd-security @amstewart @AlexHearnNI
+* @ni/rtos @erickshepherdNI
 
 # project meta data and maintainership
-.github/* @amstewart @AlexHearnNI
-docs/* @amstewart @AlexHearnNI
-LICENSE @amstewart @AlexHearnNI
+.github/* @erickshepherdNI
+docs/* @erickshepherdNI
+LICENSE @erickshepherdNI
