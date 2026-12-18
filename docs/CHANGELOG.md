@@ -6,11 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased](https://github.com/ni/nilrt-snac/tree/master)
+## [Unreleased]
 
 
 
-## [v4.0.0](https://github.com/ni/nilrt-snac/releases/tag/v4.0.0) - 2026-12-18
+## [4.0.0] - 2026-12-18
 
 Release adding support for the major and breaking changes that have been put into the NILRT 27.0 release for CRA compliance.
 Service for the NI coordinated 27Q1 release, NILRT 27.0.
@@ -221,3 +221,16 @@ Release corresponding to the SNAC v0.1 beta release.
 ## [0.1.0] - 2024-07-23
 
 Initial draft implementation.
+
+
+[Unreleased]: https://github.com/ni/nilrt-snac/tree/master
+[v4.0.0]: https://github.com/ni/nilrt-snac/releases/tag/v4.0.0
+[3.2.0]: https://github.com/ni/nilrt-snac/releases/tag/v3.2.0
+[3.1.1]: https://github.com/ni/nilrt-snac/releases/tag/v3.1.1
+[3.1.0]: https://github.com/ni/nilrt-snac/releases/tag/v3.1.0
+[3.0.0]: https://github.com/ni/nilrt-snac/releases/tag/v3.0.0
+[2.1.0]: https://github.com/ni/nilrt-snac/releases/tag/v2.1.0
+[2.0.0]: https://github.com/ni/nilrt-snac/releases/tag/v2.0.0
+[1.0.0]: https://github.com/ni/nilrt-snac/releases/tag/v1.0.0
+[0.1.1]: https://github.com/ni/nilrt-snac/releases/tag/v0.1.1
+[0.1.0]: https://github.com/ni/nilrt-snac/releases/tag/v0.1.0
